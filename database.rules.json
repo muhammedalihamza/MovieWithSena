@@ -1,9 +1,9 @@
 {
   "rules": {
     "room": {
-      ".read": "auth != null && (auth.uid === 'kDOZGaOpMpcZmZyUXOHvtwosuB63' || auth.uid === 'YUO7IYnX59a5Rtvl0Mp7jIw5pJ63')",
+      ".read": "auth != null && (auth.uid === 'kDOZGaOpMpcZmZyUXOHvtwosuB63' || auth.uid === '38GBo5me85UX85XnUqEKsTd8R243')",
       "playback": {
-        ".write": "(auth != null && (auth.uid === 'kDOZGaOpMpcZmZyUXOHvtwosuB63' || auth.uid === 'YUO7IYnX59a5Rtvl0Mp7jIw5pJ63')) && newData.exists()",
+        ".write": "(auth != null && (auth.uid === 'kDOZGaOpMpcZmZyUXOHvtwosuB63' || auth.uid === '38GBo5me85UX85XnUqEKsTd8R243')) && newData.exists()",
         ".validate": "newData.hasChildren(['mode','url','position','playing','updatedAt','revision'])",
         "mode": {
           ".validate": "newData.val() === 'direct' || newData.val() === 'prime' || newData.val() === 'youtube'"
@@ -29,7 +29,7 @@
       },
       "messages": {
         "$id": {
-          ".write": "(auth != null && (auth.uid === 'kDOZGaOpMpcZmZyUXOHvtwosuB63' || auth.uid === 'YUO7IYnX59a5Rtvl0Mp7jIw5pJ63')) && !data.exists() && newData.exists()",
+          ".write": "(auth != null && (auth.uid === 'kDOZGaOpMpcZmZyUXOHvtwosuB63' || auth.uid === '38GBo5me85UX85XnUqEKsTd8R243')) && !data.exists() && newData.exists()",
           ".validate": "newData.hasChildren(['uid','text','createdAt'])",
           "uid": {
             ".validate": "newData.val() === auth.uid"

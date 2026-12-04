@@ -8,6 +8,6 @@ window.MOVIE_CONFIG = {
   },
   users: {
     "kDOZGaOpMpcZmZyUXOHvtwosuB63": "Hamza",
-    "oOAL0P4qDtZbHhrlHHMeh5PwQ1d2": "Sena"
+    "38GBo5me85UX85XnUqEKsTd8R243": "Sena"
   }
 };

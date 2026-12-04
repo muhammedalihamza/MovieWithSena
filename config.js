@@ -7,7 +7,7 @@ window.MOVIE_CONFIG = {
     appId: "1:166984836395:web:9173a99a64e18df507116e"
   },
   users: {
-    "HAMZA_UID": "Hamza",
-    "SENA_UID": "Sena"
+    "kDOZGaOpMpcZmZyUXOHvtwosuB63": "Hamza",
+    "oOAL0P4qDtZbHhrlHHMeh5PwQ1d2": "Sena"
   }
 };

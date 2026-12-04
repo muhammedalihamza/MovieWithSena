@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>MovieWithSena</title><link rel="stylesheet" href="style.css">
+<script src="config.js" defer></script><script src="app.mjs" type="module"></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="./"><span aria-hidden="true">▶</span> Movie<span>WithSena</span></a><div id="connection" class="status" role="status">Bağlanıyor…</div></header>
+<main>
+<section class="intro"><div><h1>Film gecesi</h1><p>Hamza &amp; Sena</p></div><button id="invite" class="secondary" disabled>Oda bağlantısını kopyala</button></section>
+<form id="login" class="panel login" hidden>
+  <h2>Odaya giriş</h2><label>E-posta<input name="email" type="email" required autocomplete="username"></label>
+  <label>Şifre<input name="password" type="password" required autocomplete="current-password"></label><button>Giriş yap</button>
+</form>
+<p id="notice" role="status" hidden></p>
+<div id="room" class="layout" hidden>
+<section class="watch">
+<div class="screen">
+  <video id="video" preload="metadata" playsinline hidden></video>
+  <div id="youtube" hidden></div>
+  <div id="placeholder"><span class="playmark" aria-hidden="true">▶</span><h2 id="screen-title">Video seç</h2><p id="screen-detail">Bir video bağlantısı ekleyerek başlayın.</p>
+  <a id="external" class="external" target="_blank" rel="noopener noreferrer" hidden>Prime Video’yu aç ↗</a></div>
+</div>
+<div class="controls">
+  <input id="timeline" aria-label="Ortak oynatma konumu" type="range" min="0" max="100" step="0.1" value="0" disabled>
+  <div class="transport"><button id="play" disabled>Oynat</button><button id="back" class="secondary" disabled>−10 sn</button><button id="forward" class="secondary" disabled>+10 sn</button><output id="clock">00:00</output><button id="sound" class="secondary push" hidden>Sesi aç</button><button id="fullscreen" class="secondary push" hidden>Tam ekran</button></div>
+</div>
+<form id="source" class="panel source">
+  <label>Video bağlantısı<input type="url" name="url" placeholder="YouTube, MP4, WebM veya Prime Video" required maxlength="2048"></label>
+  <button>Odaya ekle</button>
+  <button type="button" id="sample" class="secondary">Örnek video</button>
+</form>
+</section>
+<aside class="panel chat"><div class="chathead"><div><h2>Sohbet</h2><p id="chat-name"></p></div><button id="signout" class="secondary" hidden>Çıkış</button></div>
+<div id="messages" class="messages" role="log" aria-label="Oda mesajları"></div>
+<form id="chat"><input name="text" aria-label="Mesaj" placeholder="Bir mesaj yaz…" maxlength="500" required><button>Gönder</button></form>
+</aside>
+</div>
+</main>
+</body></html>

@@ -1,7 +1,7 @@
-import { openShare } from "./share.mjs?v=4";
-import { mountSudoku } from "./sudoku.mjs?v=4";
-import { mountWordle } from "./wordle.mjs?v=4";
-import { mountDrawing } from "./drawing.mjs?v=4";
+import { openShare } from "./share.mjs?v=5";
+import { mountSudoku } from "./sudoku.mjs?v=5";
+import { mountWordle } from "./wordle.mjs?v=5";
+import { mountDrawing } from "./drawing.mjs?v=5";
 
 const el = id => document.getElementById(id);
 const video = el("video");
@@ -65,7 +65,7 @@ let state = null, identity = "", clockOffset = 0, online = demo, syncing = false
 let roomReady = false, transport, closeRoom = () => {}, pending = false;
 let mediaVersion = "", needsGesture = false, scrubbing = false;
 let playbackAttempt = null;
-let ytProgrammaticSeekAt = -Infinity;
+let ytSeekGuardUntil = 0;
 
 function notice(message = "") {
   el("notice").textContent = message;
@@ -142,6 +142,7 @@ function apply(next) {
     youtube = null;
     ytReady = false;
     ytRequested = false;
+    ytSeekGuardUntil = 0;
     el("youtube").replaceChildren();
     notice();
     if (next?.mode === "youtube") mountYouTube(next, key);
@@ -195,28 +196,46 @@ async function mountYouTube(next, key) {
     const embed = new URL("https://www.youtube.com/embed/" + id);
     embed.search = new URLSearchParams({
       enablejsapi: "1", origin: location.origin, playsinline: "1",
-      controls: "0", disablekb: "1", rel: "0"
+      controls: "1", rel: "0"
     });
     iframe.title = "YouTube oynatıcı";
     iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
     iframe.src = embed.href;
     el("youtube").replaceChildren(iframe);
+    let captionsReset = false;
+    const resetCaptions = player => {
+      if (captionsReset || !player.getOptions?.().includes("captions")) return;
+      captionsReset = true;
+      try {
+        player.setOption?.("captions", "track", {});
+        player.unloadModule?.("captions");
+      } catch {
+        // Some player builds only expose the viewer's caption preference.
+      }
+    };
     youtube = new YT.Player(iframe, { events: {
       onReady(event) {
         if (event.target !== youtube) return;
         ytReady = true;
         if (ytMuted) youtube.mute();
+        resetCaptions(youtube);
         syncYouTube(true);
         paint();
       },
+      onApiChange(event) {
+        if (event.target === youtube) resetCaptions(youtube);
+      },
       onStateChange(event) {
         if (event.target !== youtube || !ytReady || state?.mode !== "youtube") return;
-        if (!state.playing && (event.data === 1 || event.data === 3)) {
-          youtube.pauseVideo();
-        } else if (state.playing && event.data === 2 && !pending &&
-                   Date.now() - ytProgrammaticSeekAt > 1500) {
-          command(false, youtube.getCurrentTime());
+        if (event.data !== 1 && event.data !== 2) return;
+        const playing = event.data === 1;
+        if (playing === state.playing) return;
+        if (pending || !online || !roomReady) return;
+        if (Date.now() < ytSeekGuardUntil) {
+          if (playing && !state.playing) youtube.pauseVideo();
+          return;
         }
+        command(playing, youtube.getCurrentTime());
       },
       onAutoplayBlocked(event) {
         if (event.target !== youtube) return;
@@ -237,7 +256,7 @@ async function mountYouTube(next, key) {
   }
 }
 function syncYouTube(force = false) {
-  if (!ytReady) return;
+  if (!ytReady || (pending && !force)) return;
   const at = position();
   const status = youtube.getPlayerState();
   const playing = state.playing && at < maxTime() - .1;
@@ -245,11 +264,11 @@ function syncYouTube(force = false) {
   if ((force || (playing && status === 1)) && Math.abs(at - youtube.getCurrentTime()) > (force ? .3 : 2)) {
     if (!playing && (status === -1 || status === 5)) youtube.cueVideoById(youtubeId(new URL(state.url)), at);
     else {
-      ytProgrammaticSeekAt = Date.now();
+      ytSeekGuardUntil = Date.now() + 750;
       youtube.seekTo(at, true);
     }
   }
-  if (!playing && (force || status === 1 || status === 3)) youtube.pauseVideo();
+  if (!playing && (status === 1 || status === 3)) youtube.pauseVideo();
   if (playing && !needsGesture && !ytRequested && status !== 1 && status !== 3) {
     ytRequested = true;
     youtube.playVideo();

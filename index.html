@@ -17,6 +17,11 @@
 <p id="notice" role="status" hidden></p>
 <div id="room" class="layout" hidden>
 <section class="watch">
+<section class="panel share" id="share" hidden>
+  <div class="transport"><button id="share-start" type="button">Sekme paylaş</button><button id="share-watch" type="button" hidden>Canlı yayını izle</button><button id="share-stop" type="button" class="secondary" hidden>Bağlantıyı kapat</button></div>
+  <p id="share-status" role="status"></p>
+  <video id="share-video" playsinline controls hidden></video>
+</section>
 <div class="screen">
   <video id="video" preload="metadata" playsinline hidden></video>
   <div id="youtube" hidden></div>

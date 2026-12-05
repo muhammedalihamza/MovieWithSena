@@ -1,3 +1,5 @@
+import { openShare } from "./share.mjs";
+
 const el = id => document.getElementById(id);
 const video = el("video");
 let youtube, youtubeApi, ytReady = false, ytMuted = true, ytRequested = false;
@@ -348,7 +350,8 @@ async function startOnline() {
       snap.forEach(child => { messages.push(child.val()); });
       renderMessages(messages);
     }, denied);
-    closeRoom = () => { offState(); offChat(); };
+    const stopShare = openShare(dbSdk, db, user.uid);
+    closeRoom = () => { stopShare(); offState(); offChat(); };
   });
 }
 video.muted = true;

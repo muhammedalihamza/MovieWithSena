@@ -12,7 +12,7 @@ function completeIce(peer) {
       peer.removeEventListener("icegatheringstatechange", finish);
       resolve();
     };
-    const timer = setTimeout(cleanup, 8000);
+    const timer = setTimeout(cleanup, 15000);
     peer.addEventListener("icegatheringstatechange", finish);
   });
 }
@@ -29,6 +29,10 @@ export function openShare(api, db, uid) {
   let shown = true, current = null, shares = [];
   const captureSupported = Boolean(navigator.mediaDevices?.getDisplayMedia);
   const incoming = () => shares.find(share => share.host !== uid && !share.answer);
+  const iceServers = [
+    { urls: "stun:stun.l.google.com:19302" },
+    ...(Array.isArray(window.MOVIE_CONFIG?.iceServers) ? window.MOVIE_CONFIG.iceServers : [])
+  ];
   function paint() {
     panel.hidden = !shown;
     start.hidden = !captureSupported;
@@ -54,9 +58,7 @@ export function openShare(api, db, uid) {
     paint();
   }
   function peerFor(session) {
-    const peer = new RTCPeerConnection({
-      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
-    });
+    const peer = new RTCPeerConnection({ iceServers });
     session.peer = peer;
     peer.onconnectionstatechange = () => {
       if (current !== session) return;
@@ -64,6 +66,7 @@ export function openShare(api, db, uid) {
         clearTimeout(session.timeout);
         status.textContent = session.stream && !session.stream.getAudioTracks().length
           ? "Canlı yayın bağlandı. Paylaşılan sekmede ses seçilmedi."
+          : session.tapToPlay ? "Bağlandı. İzlemek için videodaki oynat düğmesine dokun."
           : "Canlı yayın bağlandı.";
       }
       if (peer.connectionState === "failed") {
@@ -75,8 +78,8 @@ export function openShare(api, db, uid) {
   function waitForPeer(session) {
     if (session.peer.connectionState === "connected") return;
     session.timeout = setTimeout(() => {
-      close(session, "Bağlantı zaman aşımına uğradı. Yayını yeniden başlatıp tekrar katılın.");
-    }, 25000);
+      close(session, "Firebase bağlantı bilgilerini aldı, fakat görüntü bağlantısı zaman aşımına uğradı. Aynı Wi-Fi ağında deneyin. Farklı ağlar için TURN gerekebilir.");
+    }, 40000);
   }
   start.onclick = async () => {
     if (current) return;
@@ -132,26 +135,45 @@ export function openShare(api, db, uid) {
     if (current || !offer) return;
     const share = offer;
     const session = { path: share.path };
+    let sendingAnswer = false;
     current = session;
     status.textContent = "Yayına bağlanıyor…";
     paint();
     try {
       const peer = peerFor(session);
-      peer.ontrack = ({ streams }) => {
-        if (current !== session || !streams.length) return;
-        video.srcObject = streams[0];
+      const stream = new MediaStream();
+      peer.ontrack = ({ track }) => {
+        if (current !== session) return;
+        stream.addTrack(track);
+        if (track.kind !== "video") return;
+        video.srcObject = stream;
         video.hidden = false;
         video.play().catch(() => {
-          if (current === session) status.textContent = "Yayını açmak için videodaki oynat simgesine dokun.";
+          if (current !== session) return;
+          session.tapToPlay = true;
+          status.textContent = "Yayını açmak için videodaki oynat simgesine dokun.";
         });
       };
       await peer.setRemoteDescription({ type: "offer", sdp: share.offer });
       await peer.setLocalDescription(await peer.createAnswer());
       await completeIce(peer);
       if (current !== session) return;
+      sendingAnswer = true;
+      status.textContent = "İzleyici yanıtı Firebase’e gönderiliyor…";
       await set(ref(db, share.path + "/answer"), peer.localDescription.sdp);
+      if (current !== session) return;
+      if (peer.connectionState !== "connected" && !session.tapToPlay) {
+        status.textContent = "Yanıt Firebase’e ulaştı. Görüntü bağlantısı kuruluyor…";
+      }
       waitForPeer(session);
-    } catch { close(session, "Yayına katılınamadı. Yayını yeniden başlatın."); }
+    } catch (error) {
+      const code = String(error.code || "").toLowerCase();
+      console.warn("MovieWithSena: katılma", error.name, error.code);
+      close(session, code === "permission_denied"
+        ? "Firebase izleyici yanıtını reddetti. Farklı hesapla katıl ve Firebase’de liveShares > answer kuralını kontrol et."
+        : sendingAnswer ? "İzleyici yanıtı Firebase’e gönderilemedi. Bağlantıyı kontrol et."
+        : "Telefonun tarayıcısı yayın bağlantısını hazırlayamadı. Safari veya Chrome’da sayfayı doğrudan açıp tekrar dene.");
+    }
   };
   stop.onclick = () => close(current, "Bağlantı kapatıldı.");
   const unsubscribe = onValue(root, snap => {

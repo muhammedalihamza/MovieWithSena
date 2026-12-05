@@ -12,3 +12,24 @@ button,input,select{font:inherit;border-radius:.55rem;padding:.65rem .75rem;min-
 #youtube,#youtube iframe{width:100%;height:100%;border:0}#youtube{min-height:200px}.screen:has(#youtube:not([hidden])){min-height:200px}
 
 .share{margin-bottom:1rem}.share video{display:block;width:100%;max-height:65vh;background:#000;border-radius:.6rem}.share p{font-size:.9rem}
+
+.room-nav{grid-column:1/-1;display:flex;gap:.5rem}
+.room-nav [aria-pressed=true]{background:var(--pink);color:#26141e;border-color:var(--pink)}
+.reactions{display:flex;align-items:center;gap:.25rem;flex-wrap:wrap;margin-top:.25rem}
+.reactions summary,.reactions button{padding:.15rem .38rem;min-height:32px;font-size:.85rem;background:#2a202c;color:inherit;border:1px solid var(--line);border-radius:.45rem;cursor:pointer}
+.reactions summary{display:grid;place-items:center;list-style:none;min-width:32px}
+.reactions summary::-webkit-details-marker{display:none}
+.reactions button[aria-pressed=true]{border-color:var(--pink)}
+.reaction-options{display:flex;flex-wrap:wrap;gap:.2rem;margin-top:.25rem}
+.sudoku{align-self:start;min-width:0}
+.sudoku .transport{margin:.8rem 0}
+.sudoku-grid,.sudoku-keys{max-width:510px;display:grid;margin:1rem auto;grid-template-columns:repeat(9,minmax(0,1fr))}
+.sudoku-grid{border:2px solid #b78ca3;border-radius:.55rem;overflow:hidden}
+.sudoku-grid button{padding:0;min-height:0;aspect-ratio:1;border:0;border-radius:0;border-inline-end:1px solid #574352;border-block-end:1px solid #574352;background:#231923;color:var(--pink);font-size:clamp(.9rem,3vw,1.4rem)}
+.sudoku-grid button:nth-child(3n):not(:nth-child(9n)){border-inline-end:2px solid #b78ca3}
+.sudoku-grid button:nth-child(n+19):nth-child(-n+27),.sudoku-grid button:nth-child(n+46):nth-child(-n+54){border-block-end:2px solid #b78ca3}
+.sudoku-grid button.given{opacity:1;background:#342633;color:#fff6f3}
+.sudoku-grid button.selected{background:var(--pink);color:#26141e}
+.sudoku-keys{gap:.25rem}
+.sudoku-keys button{padding:.4rem .15rem}
+.sudoku-keys button:last-child{grid-column:1/-1}

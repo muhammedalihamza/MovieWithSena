@@ -1,9 +1,59 @@
 import { openShare } from "./share.mjs";
+import { mountSudoku } from "./sudoku.mjs";
 
 const el = id => document.getElementById(id);
 const video = el("video");
 let youtube, youtubeApi, ytReady = false, ytMuted = true, ytRequested = false;
 const config = window.MOVIE_CONFIG;
+const reactionOptions = { heart: "❤️", laugh: "😂", wow: "😮", clap: "👏", like: "👍" };
+let viewerUid = "";
+function roomTab(tab) {
+  const sudoku = tab === "sudoku";
+  el("film-room").hidden = sudoku;
+  el("sudoku").hidden = !sudoku;
+  el("film-tab").setAttribute("aria-pressed", String(!sudoku));
+  el("sudoku-tab").setAttribute("aria-pressed", String(sudoku));
+}
+el("film-tab").onclick = () => roomTab("film");
+el("sudoku-tab").onclick = () => roomTab("sudoku");
+
+function addReactions(row, message) {
+  if (!message.id || !viewerUid) return;
+  const previous = message.reactions?.[viewerUid];
+  const counts = Object.values(message.reactions || {});
+  const bar = document.createElement("div");
+  bar.className = "reactions";
+  const picker = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "☺";
+  summary.setAttribute("aria-label", "Emoji tepkisi bırak");
+  picker.append(summary);
+  const options = document.createElement("div");
+  options.className = "reaction-options";
+  for (const [key, emoji] of Object.entries(reactionOptions)) {
+    const count = counts.filter(value => value === key).length;
+    const build = (withCount = false) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = emoji + (withCount ? " " + count : "");
+      button.setAttribute("aria-label", emoji + " tepkisi" + (withCount ? ", " + count + " kişi" : ""));
+      button.setAttribute("aria-pressed", String(key === previous));
+      button.onclick = async () => {
+        if (!online || !roomReady) return notice("Bağlantı gelince tekrar deneyin.");
+        button.disabled = true;
+        try { await transport.react(message.id, key === previous ? null : key); }
+        catch { notice("Tepki kaydedilemedi."); }
+        finally { button.disabled = false; }
+      };
+      return button;
+    };
+    if (count) bar.append(build(true));
+    options.append(build());
+  }
+  picker.append(options);
+  bar.append(picker);
+  row.append(bar);
+}
 const demo = !config;
 const demoKey = "moviewithsena-v1";
 const controls = ["play", "back", "forward", "timeline"].map(el);
@@ -246,6 +296,7 @@ function renderMessages(messages) {
     const author = document.createElement("strong");
     author.textContent = demo ? message.author : config.users[message.uid] || "Üye";
     row.append(author, document.createTextNode(message.text));
+    addReactions(row, message);
     return row;
   });
   log.replaceChildren(...rows);
@@ -253,6 +304,8 @@ function renderMessages(messages) {
 }
 function showRoom(visible) {
   el("room").hidden = !visible;
+  el("sample").hidden = !demo;
+  if (!visible) roomTab("film");
   el("invite").disabled = !visible || demo;
   el("login").hidden = visible || demo;
   el("signout").hidden = demo;
@@ -262,10 +315,12 @@ function showRoom(visible) {
 function startDemo() {
   const tabName = new URLSearchParams(location.search).get("demo") === "sena" ? "Sena" : "Hamza";
   const read = () => JSON.parse(localStorage.getItem(demoKey) || "{}");
+  let sudokuChanged = () => {};
   const refresh = () => {
     const data = read();
+    sudokuChanged(data.sudoku || null);
     if ((data.state?.revision ?? null) !== (state?.revision ?? null)) apply(data.state || null);
-    renderMessages(data.messages || []);
+    renderMessages((data.messages || []).map((message, index) => ({ ...message, id: message.id || "old-" + index })));
   };
   const save = data => {
     localStorage.setItem(demoKey, JSON.stringify(data));
@@ -280,10 +335,30 @@ function startDemo() {
     },
     send(text) {
       const data = read();
-      save({ ...data, messages: [...(data.messages || []), { author: tabName, text }].slice(-100) });
+      save({ ...data, messages: [...(data.messages || []), { id: crypto.randomUUID(), author: tabName, text }].slice(-100) });
+    },
+    react(id, value) {
+      const data = read();
+      const messages = (data.messages || []).map((message, index) => {
+        if ((message.id || "old-" + index) !== id) return message;
+        const reactions = { ...message.reactions };
+        if (value === null) delete reactions[tabName];
+        else reactions[tabName] = value;
+        return { ...message, id, reactions };
+      });
+      save({ ...data, messages });
     }
   };
-  identity = tabName;
+  identity = viewerUid = tabName;
+  mountSudoku({
+    uid: tabName, users: { Hamza: "Hamza", Sena: "Sena" }, enabled: () => true,
+    subscribe(callback) { sudokuChanged = callback; callback(read().sudoku || null); return () => {}; },
+    transact(update) {
+      const data = read();
+      const next = update(data.sudoku || null);
+      if (next !== undefined) save({ ...data, sudoku: next });
+    }
+  });
   roomReady = true;
   showRoom(true);
   refresh();
@@ -298,7 +373,8 @@ async function startOnline() {
   const firebase = app.initializeApp(config.firebase);
   const auth = authSdk.getAuth(firebase);
   const db = dbSdk.getDatabase(firebase);
-  const { ref, onValue, query, limitToLast, push, serverTimestamp, runTransaction } = dbSdk;
+  const { ref, onValue, query, limitToLast, push, set, serverTimestamp, runTransaction } = dbSdk;
+  const sudokuRef = ref(db, "room/sudoku");
   const stateRef = ref(db, "room/playback");
   const chatRef = ref(db, "room/messages");
   onValue(ref(db, ".info/connected"), snap => { online = snap.val() === true; paint(); });
@@ -324,6 +400,7 @@ async function startOnline() {
     closeRoom();
     roomReady = false;
     identity = user && Object.hasOwn(config.users, user.uid) ? config.users[user.uid] : "";
+    viewerUid = identity ? user.uid : "";
     if (!identity) {
       apply(null);
       renderMessages([]);
@@ -344,7 +421,8 @@ async function startOnline() {
         }, { applyLocally: false });
         return result.committed;
       },
-      send(text) { return push(chatRef, { uid: user.uid, text, createdAt: serverTimestamp() }); }
+      send(text) { return push(chatRef, { uid: user.uid, text, createdAt: serverTimestamp() }); },
+      react(id, value) { return set(ref(db, "room/messages/" + id + "/reactions/" + user.uid), value); }
     };
     showRoom(true);
     const denied = () => {
@@ -360,11 +438,16 @@ async function startOnline() {
     }, denied);
     const offChat = onValue(query(chatRef, limitToLast(100)), snap => {
       const messages = [];
-      snap.forEach(child => { messages.push(child.val()); });
+      snap.forEach(child => { messages.push({ ...child.val(), id: child.key }); });
       renderMessages(messages);
     }, denied);
     const stopShare = openShare(dbSdk, db, user.uid);
-    closeRoom = () => { stopShare(); offState(); offChat(); };
+    const stopSudoku = mountSudoku({
+      uid: user.uid, users: config.users, enabled: () => online && roomReady,
+      subscribe: (callback, denied) => onValue(sudokuRef, snap => callback(snap.val()), denied),
+      transact: update => runTransaction(sudokuRef, update, { applyLocally: false })
+    });
+    closeRoom = () => { stopSudoku(); stopShare(); offState(); offChat(); };
   });
 }
 video.muted = true;

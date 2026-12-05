@@ -12,6 +12,7 @@ let state = null, identity = "", clockOffset = 0, online = demo, syncing = false
 let roomReady = false, transport, closeRoom = () => {}, pending = false;
 let mediaVersion = "", needsGesture = false, scrubbing = false;
 let playbackAttempt = null;
+let ytProgrammaticSeekAt = -Infinity;
 
 function notice(message = "") {
   el("notice").textContent = message;
@@ -155,6 +156,15 @@ async function mountYouTube(next, key) {
         syncYouTube(true);
         paint();
       },
+      onStateChange(event) {
+        if (event.target !== youtube || !ytReady || state?.mode !== "youtube") return;
+        if (!state.playing && (event.data === 1 || event.data === 3)) {
+          youtube.pauseVideo();
+        } else if (state.playing && event.data === 2 && !pending &&
+                   Date.now() - ytProgrammaticSeekAt > 1500) {
+          command(false, youtube.getCurrentTime());
+        }
+      },
       onAutoplayBlocked(event) {
         if (event.target !== youtube) return;
         needsGesture = true;
@@ -178,12 +188,15 @@ function syncYouTube(force = false) {
   const at = position();
   const status = youtube.getPlayerState();
   const playing = state.playing && at < maxTime() - .1;
-  if (!playing && (status === 1 || status === 3)) youtube.pauseVideo();
   if (force) ytRequested = false;
   if ((force || (playing && status === 1)) && Math.abs(at - youtube.getCurrentTime()) > (force ? .3 : 2)) {
     if (!playing && (status === -1 || status === 5)) youtube.cueVideoById(youtubeId(new URL(state.url)), at);
-    else youtube.seekTo(at, true);
+    else {
+      ytProgrammaticSeekAt = Date.now();
+      youtube.seekTo(at, true);
+    }
   }
+  if (!playing && (force || status === 1 || status === 3)) youtube.pauseVideo();
   if (playing && !needsGesture && !ytRequested && status !== 1 && status !== 3) {
     ytRequested = true;
     youtube.playVideo();
@@ -363,7 +376,8 @@ video.addEventListener("error", () => {
 el("play").onclick = () => {
   const at = position();
   const atEnd = at >= maxTime() - .08;
-  command(!state.playing || atEnd, atEnd ? 0 : at);
+  const playerTime = state.mode === "youtube" && ytReady ? youtube.getCurrentTime() : at;
+  command(!state.playing || atEnd, atEnd ? 0 : state.playing ? playerTime : at);
 };
 el("back").onclick = () => command(state.playing, position() - 10);
 el("forward").onclick = () => command(state.playing, position() + 10);

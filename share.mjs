@@ -26,9 +26,9 @@ export function openShare(api, db, uid) {
   const stop = get("share-stop");
   const video = get("share-video");
   const status = get("share-status");
-  let shown = true, current = null, shares = {};
+  let shown = true, current = null, shares = [];
   const captureSupported = Boolean(navigator.mediaDevices?.getDisplayMedia);
-  const incoming = () => Object.entries(shares).reverse().find(([, share]) => share.host !== uid && !share.answer);
+  const incoming = () => shares.find(share => share.host !== uid && !share.answer);
   function paint() {
     panel.hidden = !shown;
     start.hidden = !captureSupported;
@@ -100,18 +100,18 @@ export function openShare(api, db, uid) {
       await peer.setLocalDescription(await peer.createOffer());
       await completeIce(peer);
       if (current !== session) return;
-      const hostRef = push(root);
+      const hostRef = push(ref(db, "room/liveShares/" + uid));
       session.hostRef = hostRef;
       session.disconnect = onDisconnect(hostRef);
       await session.disconnect.remove();
       if (current !== session) { await session.disconnect.cancel(); return; }
-      session.publish = set(hostRef, { host: uid, offer: peer.localDescription.sdp });
+      session.publish = set(hostRef, { offer: peer.localDescription.sdp });
       await session.publish;
       if (current !== session) return;
       status.textContent = stream.getAudioTracks().length
         ? "Sena’nın yayına katılması bekleniyor."
         : "Yayın hazır, ancak ses alınmadı. Gerekirse durdurup sekme sesiyle tekrar paylaş.";
-      session.offAnswer = onValue(ref(db, "room/liveShares/" + hostRef.key + "/answer"), async snap => {
+      session.offAnswer = onValue(ref(db, "room/liveShares/" + uid + "/" + hostRef.key + "/answer"), async snap => {
         if (current !== session || !snap.exists() || peer.remoteDescription || session.accepting) return;
         session.accepting = true;
         try {
@@ -122,14 +122,16 @@ export function openShare(api, db, uid) {
     } catch (error) {
       close(session, error.name === "NotAllowedError"
         ? "Sekme paylaşımı iptal edildi."
-        : "Yayın başlatılamadı. Firebase yayın kurallarını ve tarayıcı izinlerini kontrol et.");
+        : String(error.code).toLowerCase() === "permission_denied"
+          ? "Firebase yayın kaydını reddetti. Paketteki güncel kuralları doğru veritabanında yayımla."
+          : "Yayın başlatılamadı. Tarayıcı izinlerini ve bağlantıyı kontrol et.");
     }
   };
   watch.onclick = async () => {
     const offer = incoming();
     if (current || !offer) return;
-    const [id, share] = offer;
-    const session = { id };
+    const share = offer;
+    const session = { path: share.path };
     current = session;
     status.textContent = "Yayına bağlanıyor…";
     paint();
@@ -147,14 +149,20 @@ export function openShare(api, db, uid) {
       await peer.setLocalDescription(await peer.createAnswer());
       await completeIce(peer);
       if (current !== session) return;
-      await set(ref(db, "room/liveShares/" + id + "/answer"), peer.localDescription.sdp);
+      await set(ref(db, share.path + "/answer"), peer.localDescription.sdp);
       waitForPeer(session);
     } catch { close(session, "Yayına katılınamadı. Yayını yeniden başlatın."); }
   };
   stop.onclick = () => close(current, "Bağlantı kapatıldı.");
   const unsubscribe = onValue(root, snap => {
-    shares = snap.val() || {};
-    if (current?.id && !shares[current.id]) close(current, "Sekme paylaşımı sona erdi.");
+    shares = Object.entries(snap.val() || {}).flatMap(([host, sessions]) =>
+      Object.entries(sessions).filter(([, share]) => typeof share?.offer === "string").map(([id, share]) => ({
+        ...share, host, id, path: "room/liveShares/" + host + "/" + id
+      }))
+    ).sort((a, b) => b.id.localeCompare(a.id));
+    if (current?.path && !shares.some(share => share.path === current.path)) {
+      close(current, "Sekme paylaşımı sona erdi.");
+    }
     paint();
   }, () => { status.textContent = "Yayın odasına erişilemedi. Firebase kurallarını kontrol et."; });
   status.textContent = captureSupported

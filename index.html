@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>MovieWithSena</title><link rel="stylesheet" href="style.css">
-<script src="config.js" defer></script><script src="app.mjs" type="module"></script>
+<title>MovieWithSenam</title><link rel="stylesheet" href="style.css?v=4">
+<script src="config.js" defer></script><script src="app.mjs?v=4" type="module"></script>
 </head>
 <body>
-<header class="top"><a class="brand" href="./"><span aria-hidden="true">▶</span> Movie<span>WithSena</span></a><div id="connection" class="status" role="status">Bağlanıyor…</div></header>
+<header class="top"><a class="brand" href="./"><span aria-hidden="true">▶</span> Movie<span>WithSenam</span></a><div id="connection" class="status" role="status">Bağlanıyor…</div></header>
 <main>
 <section class="intro"><div><h1>Hamza &amp; Sena</h1><p>Film ve oyun odası</p></div><button id="invite" class="secondary" disabled>Oda bağlantısını kopyala</button></section>
 <form id="login" class="panel login" hidden>
@@ -15,17 +15,15 @@
   <label>Şifre<input name="password" type="password" required autocomplete="current-password"></label><button>Giriş yap</button>
 </form>
 <p id="notice" role="status" hidden></p>
-<div id="room" class="layout" hidden>
+<div id="room" class="layout" data-view="film" hidden>
 <nav class="room-nav" aria-label="Oda bölümleri">
   <button id="film-tab" class="secondary" type="button" aria-pressed="true" aria-controls="film-room">Film Odası</button>
   <button id="sudoku-tab" class="secondary" type="button" aria-pressed="false" aria-controls="sudoku">Sudoku</button>
+  <button id="wordle-tab" class="secondary" type="button" aria-pressed="false" aria-controls="wordle">Wordle</button>
+  <button id="drawing-tab" class="secondary" type="button" aria-pressed="false" aria-controls="drawing">Çizim Tahtası</button>
 </nav>
 <section id="film-room" class="watch">
-<section class="panel share" id="share" hidden>
-  <div class="transport"><button id="share-start" type="button">Sekme paylaş</button><button id="share-watch" type="button" hidden>Canlı yayını izle</button><button id="share-stop" type="button" class="secondary" hidden>Bağlantıyı kapat</button></div>
-  <p id="share-status" role="status"></p>
-  <video id="share-video" playsinline controls hidden></video>
-</section>
+<div id="player-stage" class="player-stage">
 <div class="screen">
   <video id="video" preload="metadata" playsinline hidden></video>
   <div id="youtube" hidden></div>
@@ -36,11 +34,23 @@
   <input id="timeline" aria-label="Ortak oynatma konumu" type="range" min="0" max="100" step="0.1" value="0" disabled>
   <div class="transport"><button id="play" disabled>Oynat</button><button id="back" class="secondary" disabled>−10 sn</button><button id="forward" class="secondary" disabled>+10 sn</button><output id="clock">00:00</output><button id="sound" class="secondary push" hidden>Sesi aç</button><button id="fullscreen" class="secondary push" hidden>Tam ekran</button></div>
 </div>
+</div>
 <form id="source" class="panel source">
   <label>Video bağlantısı<input type="url" name="url" placeholder="YouTube, MP4, WebM veya Prime Video" required maxlength="2048"></label>
   <button>Odaya ekle</button>
   <button type="button" id="sample" class="secondary">Örnek video</button>
 </form>
+<section class="panel share" id="share" hidden>
+  <div class="transport"><button id="share-start" type="button">Sekme paylaş</button><button id="share-watch" type="button" hidden>Canlı yayını izle</button><button id="share-stop" type="button" class="secondary" hidden>Bağlantıyı kapat</button></div>
+  <label id="share-quality-label">Yayın kalitesi
+    <select id="share-quality">
+      <option value="smooth">Akıcı · 720p / 30 fps</option>
+      <option value="sharp">Net · 1080p / 30 fps</option>
+    </select>
+  </label>
+  <p id="share-status" role="status"></p>
+  <video id="share-video" playsinline controls hidden></video>
+</section>
 </section>
 <section id="sudoku" class="panel sudoku" hidden aria-label="Sudoku">
   <h2>Sudoku</h2>
@@ -53,6 +63,34 @@
   <div id="sudoku-keys" class="sudoku-keys" role="group" aria-label="Sayılar" hidden>
     <button type="button" data-digit="1">1</button><button type="button" data-digit="2">2</button><button type="button" data-digit="3">3</button><button type="button" data-digit="4">4</button><button type="button" data-digit="5">5</button><button type="button" data-digit="6">6</button><button type="button" data-digit="7">7</button><button type="button" data-digit="8">8</button><button type="button" data-digit="9">9</button><button type="button" data-digit="0" class="secondary">Sil</button>
   </div>
+</section>
+<section id="wordle" class="panel activity" hidden>
+  <div class="activity-head"><h2>Türkçe Wordle</h2><button id="wordle-start" type="button" disabled>Yeni kelime</button></div>
+  <div id="wordle-grid" class="wordle-grid" aria-label="Ortak tahmin tahtası"></div>
+  <p class="wordle-legend"><span>Doğru yerde</span><span>Başka yerde</span><span>Kelimede yok</span></p>
+  <form id="wordle-form" class="wordle-form">
+    <label>Tahmin<input name="guess" type="text" minlength="5" maxlength="5" autocomplete="off" spellcheck="false" required disabled></label>
+    <button disabled>Tahmin et</button>
+  </form>
+  <p id="wordle-status" role="status"></p>
+</section>
+<section id="drawing" class="panel activity" hidden>
+  <div class="activity-head"><h2>Çizim Tahtası</h2><button id="draw-save" type="button" class="secondary">PNG indir</button></div>
+  <form id="draw-tools" class="drawing-tools">
+    <label>Araç<select name="tool">
+      <option value="pen">Kalem</option><option value="marker">Fosforlu kalem</option><option value="eraser">Silgi</option>
+      <option value="line">Çizgi</option><option value="rectangle">Dikdörtgen</option><option value="ellipse">Elips</option>
+    </select></label>
+    <label>Renk<input name="color" type="color" value="#54294d"></label>
+    <label>Kalınlık <output id="draw-width">6</output><input name="width" type="range" min="1" max="64" value="6"></label>
+    <label class="grid-toggle"><input name="grid" type="checkbox"> Izgara</label>
+  </form>
+  <canvas id="draw-canvas" width="1000" height="650" aria-label="Ortak çizim alanı"></canvas>
+  <div class="transport drawing-actions">
+    <button id="draw-undo" type="button" class="secondary" disabled>Çizgimi geri al</button>
+    <button id="draw-clear" type="button" class="secondary" disabled>Tahtayı temizle</button>
+  </div>
+  <p id="draw-status" role="status"></p>
 </section>
 <aside class="panel chat"><div class="chathead"><div><h2>Sohbet</h2><p id="chat-name"></p></div><button id="signout" class="secondary" hidden>Çıkış</button></div>
 <div id="messages" class="messages" role="log" aria-label="Oda mesajları"></div>

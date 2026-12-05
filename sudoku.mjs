@@ -31,7 +31,7 @@ export function makePuzzle(seed) {
 export function move(game, id, uid, index, digit) {
   if (!game || game.id !== id || game.winner || !Number.isInteger(index) || index < 0 || index >= 81 || !/^[0-9]$/.test(digit)) return;
   const { clues, answer } = makePuzzle(game.seed);
-  if (clues[index] !== "0") return;
+  if (clues[index] !== "0" || (digit !== "0" && digit !== answer[index])) return;
   const key = game.mode === "together" ? "shared" : uid;
   const board = game.boards?.[key] || clues;
   if (board[index] === digit) return;
@@ -114,6 +114,10 @@ export function mountSudoku({ uid, users, subscribe, transact, enabled }) {
     if (!game || selected === null) return;
     const { id } = game;
     const index = selected;
+    if (digit !== "0" && makePuzzle(game.seed).answer[index] !== digit) {
+      status.textContent = "Hatalı sayı. Başka bir sayı dene.";
+      return;
+    }
     write(current => move(current, id, uid, index, digit));
   };
   const keys = get("sudoku-keys");

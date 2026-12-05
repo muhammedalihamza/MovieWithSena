@@ -1,5 +1,7 @@
-import { openShare } from "./share.mjs";
-import { mountSudoku } from "./sudoku.mjs";
+import { openShare } from "./share.mjs?v=4";
+import { mountSudoku } from "./sudoku.mjs?v=4";
+import { mountWordle } from "./wordle.mjs?v=4";
+import { mountDrawing } from "./drawing.mjs?v=4";
 
 const el = id => document.getElementById(id);
 const video = el("video");
@@ -7,15 +9,16 @@ let youtube, youtubeApi, ytReady = false, ytMuted = true, ytRequested = false;
 const config = window.MOVIE_CONFIG;
 const reactionOptions = { heart: "❤️", laugh: "😂", wow: "😮", clap: "👏", like: "👍" };
 let viewerUid = "";
+const roomPanels = { film: "film-room", sudoku: "sudoku", wordle: "wordle", drawing: "drawing" };
 function roomTab(tab) {
-  const sudoku = tab === "sudoku";
-  el("film-room").hidden = sudoku;
-  el("sudoku").hidden = !sudoku;
-  el("film-tab").setAttribute("aria-pressed", String(!sudoku));
-  el("sudoku-tab").setAttribute("aria-pressed", String(sudoku));
+  el("room").dataset.view = tab;
+  for (const [name, panel] of Object.entries(roomPanels)) {
+    const current = name === tab;
+    el(panel).hidden = !current;
+    el(name + "-tab").setAttribute("aria-pressed", String(current));
+  }
 }
-el("film-tab").onclick = () => roomTab("film");
-el("sudoku-tab").onclick = () => roomTab("sudoku");
+for (const name of Object.keys(roomPanels)) el(name + "-tab").onclick = () => roomTab(name);
 
 function addReactions(row, message) {
   if (!message.id || !viewerUid) return;
@@ -149,7 +152,7 @@ function apply(next) {
   video.hidden = !direct;
   el("youtube").hidden = !yt;
   el("placeholder").hidden = direct || yt;
-  el("fullscreen").hidden = !(direct || yt) || !document.fullscreenEnabled;
+  el("fullscreen").hidden = !(direct || yt);
   el("sound").hidden = !(direct || yt);
   updateSound();
   el("external").hidden = !prime;
@@ -315,10 +318,10 @@ function showRoom(visible) {
 function startDemo() {
   const tabName = new URLSearchParams(location.search).get("demo") === "sena" ? "Sena" : "Hamza";
   const read = () => JSON.parse(localStorage.getItem(demoKey) || "{}");
-  let sudokuChanged = () => {};
+  const gameListeners = {};
   const refresh = () => {
     const data = read();
-    sudokuChanged(data.sudoku || null);
+    for (const [name, callback] of Object.entries(gameListeners)) callback(data[name] || null);
     if ((data.state?.revision ?? null) !== (state?.revision ?? null)) apply(data.state || null);
     renderMessages((data.messages || []).map((message, index) => ({ ...message, id: message.id || "old-" + index })));
   };
@@ -350,15 +353,24 @@ function startDemo() {
     }
   };
   identity = viewerUid = tabName;
-  mountSudoku({
+  const demoGame = name => ({
     uid: tabName, users: { Hamza: "Hamza", Sena: "Sena" }, enabled: () => true,
-    subscribe(callback) { sudokuChanged = callback; callback(read().sudoku || null); return () => {}; },
+    subscribe(callback) {
+      gameListeners[name] = callback;
+      callback(read()[name] || null);
+      return () => { delete gameListeners[name]; };
+    },
     transact(update) {
       const data = read();
-      const next = update(data.sudoku || null);
-      if (next !== undefined) save({ ...data, sudoku: next });
+      const next = update(data[name] || null);
+      if (next === undefined) return false;
+      save({ ...data, [name]: next });
+      return true;
     }
   });
+  mountSudoku(demoGame("sudoku"));
+  mountWordle(demoGame("wordle"));
+  mountDrawing(demoGame("drawing"));
   roomReady = true;
   showRoom(true);
   refresh();
@@ -374,7 +386,6 @@ async function startOnline() {
   const auth = authSdk.getAuth(firebase);
   const db = dbSdk.getDatabase(firebase);
   const { ref, onValue, query, limitToLast, push, set, serverTimestamp, runTransaction } = dbSdk;
-  const sudokuRef = ref(db, "room/sudoku");
   const stateRef = ref(db, "room/playback");
   const chatRef = ref(db, "room/messages");
   onValue(ref(db, ".info/connected"), snap => { online = snap.val() === true; paint(); });
@@ -442,12 +453,18 @@ async function startOnline() {
       renderMessages(messages);
     }, denied);
     const stopShare = openShare(dbSdk, db, user.uid);
-    const stopSudoku = mountSudoku({
-      uid: user.uid, users: config.users, enabled: () => online && roomReady,
-      subscribe: (callback, denied) => onValue(sudokuRef, snap => callback(snap.val()), denied),
-      transact: update => runTransaction(sudokuRef, update, { applyLocally: false })
-    });
-    closeRoom = () => { stopSudoku(); stopShare(); offState(); offChat(); };
+    function gameApi(name) {
+      const path = ref(db, "room/" + name);
+      return {
+        uid: user.uid, users: config.users, enabled: () => online && roomReady,
+        subscribe: (callback, denied) => onValue(path, snap => callback(snap.val()), denied),
+        transact: async update => (await runTransaction(path, update, { applyLocally: false })).committed
+      };
+    }
+    const stopSudoku = mountSudoku(gameApi("sudoku"));
+    const stopWordle = mountWordle(gameApi("wordle"));
+    const stopDrawing = mountDrawing(gameApi("drawing"));
+    closeRoom = () => { stopDrawing(); stopWordle(); stopSudoku(); stopShare(); offState(); offChat(); };
   });
 }
 video.muted = true;
@@ -493,12 +510,28 @@ el("sound").onclick = async () => {
     catch { sync(true); }
   }
 };
+const stage = el("player-stage");
+function fullscreenLabel() {
+  const active = document.fullscreenElement === stage || stage.classList.contains("expanded");
+  el("fullscreen").textContent = active ? "Tam ekrandan çık" : "Tam ekran";
+}
+function setExpanded(expanded) {
+  stage.classList.toggle("expanded", expanded);
+  document.body.classList.toggle("stage-expanded", expanded);
+  fullscreenLabel();
+}
 el("fullscreen").onclick = async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.querySelector(".watch").requestFullscreen();
-  } catch { notice("Tam ekran bu tarayıcıda açılamadı."); }
+  if (stage.classList.contains("expanded")) { setExpanded(false); return; }
+  if (document.fullscreenElement === stage) { await document.exitFullscreen(); return; }
+  if (stage.requestFullscreen && document.fullscreenEnabled) {
+    try { await stage.requestFullscreen(); return; } catch {}
+  }
+  setExpanded(true);
 };
+document.addEventListener("fullscreenchange", fullscreenLabel);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && stage.classList.contains("expanded")) setExpanded(false);
+});
 el("source").addEventListener("submit", event => {
   event.preventDefault();
   const data = new FormData(event.currentTarget);

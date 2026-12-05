@@ -9,7 +9,7 @@ button,input,select{font:inherit;border-radius:.55rem;padding:.65rem .75rem;min-
 
 .watch:fullscreen{background:#100e13;display:grid;grid-template-rows:minmax(0,1fr) auto}.watch:fullscreen .screen{aspect-ratio:auto;border-radius:0}.watch:fullscreen .source{display:none}
 
-#youtube,#youtube iframe{width:100%;height:100%;border:0}#youtube{min-height:200px}.screen:has(#youtube:not([hidden])){min-height:200px}
+#youtube,#youtube iframe{width:100%;height:100%;border:0}#youtube{min-height:200px}
 
 .share{margin-bottom:1rem}.share video{display:block;width:100%;max-height:65vh;background:#000;border-radius:.6rem}.share p{font-size:.9rem}
 
@@ -33,3 +33,74 @@ button,input,select{font:inherit;border-radius:.55rem;padding:.65rem .75rem;min-
 .sudoku-keys{gap:.25rem}
 .sudoku-keys button{padding:.4rem .15rem}
 .sudoku-keys button:last-child{grid-column:1/-1}
+
+/* Room layout */
+:root{--panel:#19171f;--line:#3b303e;--pink:#ffd1d9}
+body{background:radial-gradient(ellipse at 14% 0%,#39232e 0%,transparent 45%),#100e13}
+main{max-width:1400px;padding-top:1.25rem}
+.intro{margin:.25rem 0 1.35rem}
+.intro h1{font-size:clamp(2.35rem,5vw,4.25rem)}
+.layout{grid-template-columns:minmax(0,1fr) minmax(280px,340px);grid-template-areas:"nav nav" "activity chat";align-items:start;gap:1.1rem}
+.room-nav{grid-area:nav;min-width:0;border-bottom:1px solid var(--line);padding-bottom:.75rem}
+.room-nav button{min-width:110px}
+#film-room,#sudoku{grid-area:activity;min-width:0}
+#chat-panel,.layout>.chat{grid-area:chat;min-width:0}
+.layout>.chat{height:clamp(380px,62vh,670px)}
+.layout>.chat .messages{height:auto;min-height:0;overflow-y:auto}
+.player-stage{min-width:0;border-radius:1rem;overflow:hidden;background:#08070a}
+.screen{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0;background:#0b0910}
+#youtube{min-height:0}
+#youtube iframe{display:block}
+.controls{background:#211b25}
+.transport output{margin-right:auto}
+.transport .push{margin-left:0}
+.source{grid-template-columns:minmax(0,1fr) auto}
+.source button{white-space:nowrap}
+.share{margin:1rem 0 0}
+.share label:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.share select{width:auto;max-width:100%;color:inherit;background:#211b25;border:1px solid var(--line);border-radius:.45rem;padding:.5rem;font:inherit}
+.share video{aspect-ratio:16/9;object-fit:contain}
+.player-stage:is(:fullscreen,.expanded){width:100%;height:100%;border-radius:0;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#000}
+.player-stage:is(:fullscreen,.expanded) .screen{width:100%;height:100%;aspect-ratio:auto;min-height:0;border:0;border-radius:0;background:#000}
+.player-stage:is(:fullscreen,.expanded) .controls{border-radius:0;border-inline:0;padding-bottom:max(.75rem,env(safe-area-inset-bottom))}
+.player-stage.expanded{position:fixed;inset:0;height:100dvh;z-index:1000}
+body.stage-expanded{overflow:hidden}
+.player-stage:is(:fullscreen,.expanded) #youtube{display:grid;place-items:center;container-type:size}
+.player-stage:is(:fullscreen,.expanded) #youtube iframe{width:min(100cqw,177.778cqh);height:min(100cqh,56.25cqw)}
+@media(max-width:800px){
+  .layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"nav" "activity" "chat"}
+  .layout>.chat{height:360px}
+  .source label{grid-column:auto}
+}
+@media(max-width:450px){
+  .layout{gap:.75rem}
+  .source label{grid-column:1/-1}
+  .source button{justify-self:start}
+  .transport output{margin-right:0}
+}
+
+.room-nav{flex-wrap:wrap}
+.room-nav button{min-width:0}
+#wordle,#drawing{grid-area:activity;min-width:0}
+.activity-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.wordle-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.3rem;max-width:290px;margin:1rem auto .6rem}
+.wordle-grid span{display:grid;place-items:center;aspect-ratio:1;background:#241d29;border:1px solid #594258;border-radius:.35rem;font-size:clamp(1.1rem,4vw,1.6rem);font-weight:700}
+.wordle-grid .correct,.wordle-legend span:nth-child(1){background:#265840;color:#fff}
+.wordle-grid .present,.wordle-legend span:nth-child(2){background:#765719;color:#fff}
+.wordle-grid .absent,.wordle-legend span:nth-child(3){background:#46404c;color:#fff}
+.wordle-legend{display:flex;justify-content:center;gap:.25rem;flex-wrap:wrap}
+.wordle-legend span{padding:.2rem .4rem;border-radius:.3rem;font-size:.72rem}
+.wordle-form{display:flex;align-items:end;justify-content:center;gap:.5rem;margin-top:1rem}
+.wordle-form label{width:min(68%,12rem)}
+#wordle-status{text-align:center}
+.drawing-tools{display:flex;flex-wrap:wrap;align-items:end;gap:.65rem;margin:1rem 0}
+.drawing-tools label{min-width:0}
+.drawing-tools select{max-width:10rem}
+.drawing-tools input[type=color]{width:3.5rem;padding:.25rem}
+.drawing-tools input[type=range]{min-width:6rem}
+.drawing-tools .grid-toggle{display:flex;align-items:center;min-height:42px}
+.grid-toggle input{width:auto;min-height:0;accent-color:var(--pink)}
+#draw-canvas{display:block;width:100%;height:auto;background:#fff;border-radius:.65rem;touch-action:none;cursor:crosshair}
+#draw-canvas.with-grid{background-image:linear-gradient(#ddd8e2 1px,transparent 1px),linear-gradient(90deg,#ddd8e2 1px,transparent 1px);background-size:24px 24px}
+.drawing-actions{margin-top:.65rem}
+@media(max-width:450px){.room-nav button{padding:.55rem .6rem;font-size:.85rem}.drawing-tools{gap:.45rem}}

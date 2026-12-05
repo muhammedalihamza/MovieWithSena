@@ -1,4 +1,19 @@
 const get = id => document.getElementById(id);
+const profiles = {
+  smooth: { width: 1280, height: 720, bitrate: 2500000 },
+  sharp: { width: 1920, height: 1080, bitrate: 5000000 }
+};
+
+async function tuneSender(sender, profile) {
+  const parameters = sender.getParameters();
+  if (!parameters.encodings?.length) return;
+  parameters.encodings[0].maxBitrate = profile.bitrate;
+  parameters.encodings[0].maxFramerate = 30;
+  parameters.degradationPreference = "maintain-framerate";
+  try { await sender.setParameters(parameters); } catch {
+    // Capture constraints still apply when the browser declines sender hints.
+  }
+}
 
 function completeIce(peer) {
   if (peer.iceGatheringState === "complete") return Promise.resolve();
@@ -36,6 +51,8 @@ export function openShare(api, db, uid) {
   function paint() {
     panel.hidden = !shown;
     start.hidden = !captureSupported;
+    get("share-quality-label").hidden = !captureSupported;
+    get("share-quality").disabled = Boolean(current);
     start.disabled = Boolean(current);
     watch.hidden = Boolean(current) || !incoming();
     stop.hidden = !current;
@@ -88,8 +105,13 @@ export function openShare(api, db, uid) {
     status.textContent = "Video sekmesini seç ve sekme sesini paylaş.";
     paint();
     try {
+      const profile = profiles[get("share-quality").value] || profiles.smooth;
       const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 24, max: 30 } },
+        video: {
+          width: { ideal: profile.width, max: profile.width },
+          height: { ideal: profile.height, max: profile.height },
+          frameRate: { ideal: 30, max: 30 }
+        },
         audio: true
       });
       if (current !== session) {
@@ -99,8 +121,12 @@ export function openShare(api, db, uid) {
       session.stream = stream;
       stream.getVideoTracks()[0].onended = () => close(session, "Sekme paylaşımı sona erdi.");
       const peer = peerFor(session);
-      stream.getTracks().forEach(track => peer.addTrack(track, stream));
+      const capture = stream.getVideoTracks()[0];
+      if ("contentHint" in capture) capture.contentHint = "motion";
+      const sender = peer.addTrack(capture, stream);
+      for (const audio of stream.getAudioTracks()) peer.addTrack(audio, stream);
       await peer.setLocalDescription(await peer.createOffer());
+      await tuneSender(sender, profile);
       await completeIce(peer);
       if (current !== session) return;
       const hostRef = push(ref(db, "room/liveShares/" + uid));

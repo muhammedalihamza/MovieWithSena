@@ -12,11 +12,9 @@ const cards = [
   ["Bir masa bulduk…", "İki kişilik yapboz", "İki kişilik satranç"],
   ["Bugünün küçük hediyesi?", "En sevdiğin tatlı", "Sürpriz bir mektup"]
 ];
-const routes = [
-  ["deniz","uçak"],["kitap","yıldız"],["yağmur","sinema"],
-  ["kahve","tren"],["piyano","okyanus"],["orman","çikolata"],
-  ["kar","fotoğraf"],["dolunay","bahçe"],["şehir","kelebek"],["balon","mektup"],
-  ["radyo","dağ"],["kiraz","müze"]
+const bridgeStarts = [
+  "deniz", "kitap", "yağmur", "kahve", "piyano", "orman",
+  "kar", "dolunay", "şehir", "balon", "radyo", "kiraz"
 ];
 const randomIndex = count => crypto.getRandomValues(new Uint32Array(1))[0] % count;
 const nextIndex = (count,previous) => Number.isInteger(previous)
@@ -32,11 +30,10 @@ const bridgeWords = state => state?.chain?.split("|") || [];
 const normalize = raw => raw.trim().normalize("NFC").toLocaleLowerCase("tr-TR");
 const validWord = word => /^[a-zçğıöşü]{2,24}$/u.test(word);
 export function extendBridge(state, round, uid, raw) {
-  if (!state || state.round !== round || !routes[state.route] || state.next !== uid) return;
+  if (!state || state.round !== round || !bridgeStarts[state.route] || state.next !== uid) return;
   const word = normalize(raw);
   const words = bridgeWords(state);
-  if (!validWord(word) || words.includes(word) || words.length >= 16 ||
-      words.at(-1) === routes[state.route][1]) return;
+  if (!validWord(word) || words.includes(word) || words.length >= 16) return;
   return { ...state, chain:[...words,word].join("|"), next:state.last, last:uid };
 }
 
@@ -116,18 +113,16 @@ export function mountChoices(api) {
 
 export function mountBridge(api) {
   const status=get("bridge-status"), start=get("bridge-start"), path=get("bridge-path");
-  const goal=get("bridge-goal"), progress=get("bridge-progress"), form=get("bridge-form"), input=form.elements.word;
+  const progress=get("bridge-progress"), form=get("bridge-form"), input=form.elements.word;
   const other=Object.keys(api.users).find(uid=>uid!==api.uid);
   const activity=mountActivity(api,status,(state,ready,busy)=>{
-    const route=state && routes[state.route];
+    const seed=state && bridgeStarts[state.route];
     const words=bridgeWords(state);
-    const done=route && words.at(-1)===route[1];
     const full=words.length>=16;
     start.disabled=!ready || busy || !other;
-    start.textContent=route ? "Yeni köprü" : "Köprü kur";
-    goal.textContent=route ? "Hedef: "+route[1] : "";
-    progress.textContent=route ? (words.length-1)+" adım" : "";
-    form.hidden=!route || Boolean(done) || full;
+    start.textContent=seed ? "Yeni köprü" : "Köprü kur";
+    progress.textContent=seed ? (words.length-1)+" adım" : "";
+    form.hidden=!seed || full;
     input.disabled=form.querySelector("button").disabled=busy || state?.next!==api.uid;
     const chips=words.map(word=>{
       const chip=document.createElement("li");
@@ -135,8 +130,7 @@ export function mountBridge(api) {
       return chip;
     });
     path.replaceChildren(...chips);
-    status.textContent=!ready ? "Köprü yükleniyor…" : !route ? "Son kelimeyle bağlantılı bir kelime ekleyin."
-      : done ? "Hedefe birlikte "+(words.length-1)+" adımda ulaştınız! ♡"
+    status.textContent=!ready ? "Köprü yükleniyor…" : !seed ? "Son kelimeyle bağlantılı bir kelime ekleyin."
       : full ? "Bu köprü 15 adıma ulaştı. Yeni bir tane kurabilirsiniz."
       : state.next===api.uid ? "Sıra sende. “"+words.at(-1)+"” sana neyi çağrıştırıyor?"
       : (api.users[state.next] || "Diğer oyuncu")+" düşünüyor…";
@@ -144,13 +138,13 @@ export function mountBridge(api) {
   start.onclick=()=>{
     const state=activity.current();
     const words=bridgeWords(state);
-    if (state && words.length>1 && words.length<16 && words.at(-1)!==routes[state.route]?.[1] &&
+    if (state && words.length>1 && words.length<16 &&
         !window.confirm("İkiniz için de yeni bir köprü başlasın mı?")) return;
-    const route=nextIndex(routes.length,state?.route);
+    const route=nextIndex(bridgeStarts.length,state?.route);
     const round=crypto.randomUUID();
     activity.write(current=>{
       if (current?.round!==state?.round) return;
-      return {round,route,chain:routes[route][0],next:api.uid,last:other};
+      return {round,route,chain:bridgeStarts[route],next:api.uid,last:other};
     });
   };
   form.onsubmit=async event=>{

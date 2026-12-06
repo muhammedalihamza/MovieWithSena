@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>MovieWithSenam</title><link rel="stylesheet" href="style.css?v=8">
-<script src="config.js" defer></script><script src="app.mjs?v=8" type="module"></script>
+<title>MovieWithSenam</title><link rel="stylesheet" href="style.css?v=9">
+<script src="config.js" defer></script><script src="app.mjs?v=9" type="module"></script>
 </head>
 <body>
 <header class="top"><a class="brand" href="./"><span aria-hidden="true">▶</span> Movie<span>WithSenam</span></a><div id="connection" class="status" role="status">Bağlanıyor…</div></header>
@@ -23,6 +23,8 @@
   <button id="drawing-tab" class="secondary" type="button" aria-pressed="false" aria-controls="drawing">Çizim Tahtası</button>
   <button id="chess-tab" class="secondary" type="button" aria-pressed="false" aria-controls="chess">Satranç</button>
   <button id="puzzle-tab" class="secondary" type="button" aria-pressed="false" aria-controls="puzzle">Yapboz</button>
+  <button id="choices-tab" class="secondary" type="button" aria-pressed="false" aria-controls="choices">Aynı Anda Seç</button>
+  <button id="bridge-tab" class="secondary" type="button" aria-pressed="false" aria-controls="bridge">Kelime Köprüsü</button>
 </nav>
 <section id="film-room" class="watch">
 <div id="player-stage" class="player-stage">
@@ -148,6 +150,31 @@
   <div id="puzzle-tray-section" class="puzzle-tray-section" hidden>
     <h3>Parça Tepsisi</h3>
     <div id="puzzle-tray" class="puzzle-tray" role="group" aria-label="Yerleştirilmemiş yapboz parçaları"></div>
+  </div>
+</section>
+<section id="choices" class="panel activity duo-game" aria-labelledby="choice-heading" hidden>
+  <div class="activity-head"><h2 id="choice-heading">Aynı Anda Seç</h2><output id="choice-tally"></output></div>
+  <div class="duo-card">
+    <h3 id="choice-question">İlk kartı birlikte açın.</h3>
+    <div class="duo-options">
+      <button id="choice-a" type="button" aria-pressed="false" hidden></button>
+      <button id="choice-b" type="button" aria-pressed="false" hidden></button>
+    </div>
+    <ul id="choice-results" class="duo-results" hidden></ul>
+    <p id="choice-status" role="status"></p>
+    <button id="choice-start" type="button" disabled>İlk soruyu aç</button>
+  </div>
+</section>
+<section id="bridge" class="panel activity duo-game" aria-labelledby="bridge-heading" hidden>
+  <div class="activity-head"><h2 id="bridge-heading">Kelime Köprüsü</h2><button id="bridge-start" type="button" disabled>Köprü kur</button></div>
+  <div class="duo-card bridge-card">
+    <div class="activity-head"><strong id="bridge-goal"></strong><output id="bridge-progress"></output></div>
+    <ol id="bridge-path" class="bridge-path" aria-label="Kelime zinciri"></ol>
+    <p id="bridge-status" role="status"></p>
+    <form id="bridge-form" class="bridge-form" hidden>
+      <label>Sıradaki kelime<input name="word" type="text" minlength="2" maxlength="24" autocomplete="off" required></label>
+      <button type="submit">Köprüye ekle</button>
+    </form>
   </div>
 </section>
 <aside class="panel chat"><div class="chathead"><div><h2>Sohbet</h2><p id="chat-name"></p></div><button id="signout" class="secondary" hidden>Çıkış</button></div>

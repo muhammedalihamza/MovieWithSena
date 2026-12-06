@@ -4,6 +4,7 @@ import { mountWordle } from "./wordle.mjs?v=5";
 import { mountDrawing } from "./drawing.mjs?v=5";
 import { mountChess } from "./chess.mjs?v=6";
 import { mountPuzzle } from "./puzzle.mjs?v=8";
+import { mountChoices, mountBridge } from "./duo.mjs?v=9";
 
 const el = id => document.getElementById(id);
 const video = el("video");
@@ -11,7 +12,7 @@ let youtube, youtubeApi, ytReady = false, ytMuted = true, ytRequested = false;
 const config = window.MOVIE_CONFIG;
 const reactionOptions = { heart: "❤️", laugh: "😂", wow: "😮", clap: "👏", like: "👍" };
 let viewerUid = "";
-const roomPanels = { film: "film-room", sudoku: "sudoku", wordle: "wordle", drawing: "drawing", chess: "chess", puzzle: "puzzle" };
+const roomPanels = { film: "film-room", sudoku: "sudoku", wordle: "wordle", drawing: "drawing", chess: "chess", puzzle: "puzzle", choices: "choices", bridge: "bridge" };
 function roomTab(tab) {
   el("room").dataset.view = tab;
   for (const [name, panel] of Object.entries(roomPanels)) {
@@ -393,6 +394,8 @@ function startDemo() {
   mountWordle(demoGame("wordle"));
   mountDrawing(demoGame("drawing"));
   mountChess({ ...demoGame("chess"), now: () => Date.now() });
+  mountChoices(demoGame("choices"));
+  mountBridge(demoGame("bridge"));
   const puzzle = demoGame("puzzle");
   mountPuzzle({
     ...puzzle,
@@ -503,7 +506,9 @@ async function startOnline() {
       create: next => set(puzzleRoom,next),
       move: async update => (await runTransaction(puzzleBoard,update,{ applyLocally:false })).committed
     });
-    closeRoom = () => { stopPuzzle(); stopChess(); stopDrawing(); stopWordle(); stopSudoku(); stopShare(); offState(); offChat(); };
+    const stopChoices = mountChoices(gameApi("choices"));
+    const stopBridge = mountBridge(gameApi("bridge"));
+    closeRoom = () => { stopBridge(); stopChoices(); stopPuzzle(); stopChess(); stopDrawing(); stopWordle(); stopSudoku(); stopShare(); offState(); offChat(); };
   });
 }
 video.muted = true;

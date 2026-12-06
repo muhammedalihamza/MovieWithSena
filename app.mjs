@@ -3,6 +3,7 @@ import { mountSudoku } from "./sudoku.mjs?v=5";
 import { mountWordle } from "./wordle.mjs?v=5";
 import { mountDrawing } from "./drawing.mjs?v=5";
 import { mountChess } from "./chess.mjs?v=6";
+import { mountPuzzle } from "./puzzle.mjs?v=7";
 
 const el = id => document.getElementById(id);
 const video = el("video");
@@ -10,7 +11,7 @@ let youtube, youtubeApi, ytReady = false, ytMuted = true, ytRequested = false;
 const config = window.MOVIE_CONFIG;
 const reactionOptions = { heart: "❤️", laugh: "😂", wow: "😮", clap: "👏", like: "👍" };
 let viewerUid = "";
-const roomPanels = { film: "film-room", sudoku: "sudoku", wordle: "wordle", drawing: "drawing", chess: "chess" };
+const roomPanels = { film: "film-room", sudoku: "sudoku", wordle: "wordle", drawing: "drawing", chess: "chess", puzzle: "puzzle" };
 function roomTab(tab) {
   el("room").dataset.view = tab;
   for (const [name, panel] of Object.entries(roomPanels)) {
@@ -392,6 +393,15 @@ function startDemo() {
   mountWordle(demoGame("wordle"));
   mountDrawing(demoGame("drawing"));
   mountChess({ ...demoGame("chess"), now: () => Date.now() });
+  const puzzle = demoGame("puzzle");
+  mountPuzzle({
+    ...puzzle,
+    create: next => puzzle.transact(() => next),
+    move: update => puzzle.transact(current => {
+      const board = update(current?.board);
+      if (board !== undefined) return { ...current, board };
+    })
+  });
   roomReady = true;
   showRoom(true);
   refresh();
@@ -486,7 +496,14 @@ async function startOnline() {
     const stopWordle = mountWordle(gameApi("wordle"));
     const stopDrawing = mountDrawing(gameApi("drawing"));
     const stopChess = mountChess({ ...gameApi("chess"), now: () => Date.now() + clockOffset });
-    closeRoom = () => { stopChess(); stopDrawing(); stopWordle(); stopSudoku(); stopShare(); offState(); offChat(); };
+    const puzzleRoom = ref(db,"room/puzzle");
+    const puzzleBoard = ref(db,"room/puzzle/board");
+    const stopPuzzle = mountPuzzle({
+      ...gameApi("puzzle"),
+      create: next => set(puzzleRoom,next),
+      move: async update => (await runTransaction(puzzleBoard,update,{ applyLocally:false })).committed
+    });
+    closeRoom = () => { stopPuzzle(); stopChess(); stopDrawing(); stopWordle(); stopSudoku(); stopShare(); offState(); offChat(); };
   });
 }
 video.muted = true;

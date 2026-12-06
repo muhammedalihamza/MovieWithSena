@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>MovieWithSenam</title><link rel="stylesheet" href="style.css?v=6">
-<script src="config.js" defer></script><script src="app.mjs?v=6" type="module"></script>
+<title>MovieWithSenam</title><link rel="stylesheet" href="style.css?v=7">
+<script src="config.js" defer></script><script src="app.mjs?v=7" type="module"></script>
 </head>
 <body>
 <header class="top"><a class="brand" href="./"><span aria-hidden="true">▶</span> Movie<span>WithSenam</span></a><div id="connection" class="status" role="status">Bağlanıyor…</div></header>
@@ -22,6 +22,7 @@
   <button id="wordle-tab" class="secondary" type="button" aria-pressed="false" aria-controls="wordle">Wordle</button>
   <button id="drawing-tab" class="secondary" type="button" aria-pressed="false" aria-controls="drawing">Çizim Tahtası</button>
   <button id="chess-tab" class="secondary" type="button" aria-pressed="false" aria-controls="chess">Satranç</button>
+  <button id="puzzle-tab" class="secondary" type="button" aria-pressed="false" aria-controls="puzzle">Yapboz</button>
 </nav>
 <section id="film-room" class="watch">
 <div id="player-stage" class="player-stage">
@@ -129,6 +130,21 @@
     <button id="chess-accept" type="button" hidden>Beraberliği kabul et</button>
     <button id="chess-resign" class="secondary" type="button">Maçı bırak</button>
   </div>
+</section>
+<section id="puzzle" class="panel activity" aria-labelledby="puzzle-heading" hidden>
+  <div class="activity-head"><h2 id="puzzle-heading">Birlikte Yapboz</h2></div>
+  <form id="puzzle-form" class="puzzle-form">
+    <label>Fotoğraf<input name="image" type="file" accept="image/*" required></label>
+    <label>Parça sayısı<select name="size"><option value="3">9 parça</option><option value="4" selected>16 parça</option><option value="5">25 parça</option><option value="6">36 parça</option></select></label>
+    <button type="submit" disabled>Yapboz oluştur</button>
+  </form>
+  <div class="transport puzzle-actions">
+    <button id="puzzle-preview" class="secondary" type="button" aria-pressed="false" hidden>Fotoğrafı göster</button>
+    <button id="puzzle-restart" class="secondary" type="button" hidden>Yeniden karıştır</button>
+  </div>
+  <p id="puzzle-status" role="status"></p>
+  <img id="puzzle-reference" alt="Yapbozun tamamlanmış fotoğrafı" hidden>
+  <div id="puzzle-grid" class="puzzle-grid" role="group" aria-label="Ortak yapboz tahtası" hidden></div>
 </section>
 <aside class="panel chat"><div class="chathead"><div><h2>Sohbet</h2><p id="chat-name"></p></div><button id="signout" class="secondary" hidden>Çıkış</button></div>
 <div id="messages" class="messages" role="log" aria-label="Oda mesajları"></div>

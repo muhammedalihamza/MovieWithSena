@@ -3,7 +3,7 @@ import { mountSudoku } from "./sudoku.mjs?v=5";
 import { mountWordle } from "./wordle.mjs?v=5";
 import { mountDrawing } from "./drawing.mjs?v=5";
 import { mountChess } from "./chess.mjs?v=6";
-import { mountPuzzle } from "./puzzle.mjs?v=7";
+import { mountPuzzle } from "./puzzle.mjs?v=8";
 
 const el = id => document.getElementById(id);
 const video = el("video");

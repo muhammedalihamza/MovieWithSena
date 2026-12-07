@@ -5,6 +5,8 @@ import { mountDrawing } from "./drawing.mjs?v=5";
 import { mountChess } from "./chess.mjs?v=6";
 import { mountPuzzle } from "./puzzle.mjs?v=8";
 import { mountChoices, mountBridge } from "./duo.mjs?v=12";
+import { mountDrawGuess } from "./drawguess.mjs?v=13";
+import { mountHockey } from "./hockey.mjs?v=13";
 
 const el = id => document.getElementById(id);
 const video = el("video");
@@ -12,7 +14,7 @@ let youtube, youtubeApi, ytReady = false, ytMuted = true, ytRequested = false;
 const config = window.MOVIE_CONFIG;
 const reactionOptions = { heart: "❤️", laugh: "😂", wow: "😮", clap: "👏", like: "👍" };
 let viewerUid = "";
-const roomPanels = { film: "film-room", sudoku: "sudoku", wordle: "wordle", drawing: "drawing", chess: "chess", puzzle: "puzzle", choices: "choices", bridge: "bridge" };
+const roomPanels = { film: "film-room", sudoku: "sudoku", wordle: "wordle", drawing: "drawing", chess: "chess", puzzle: "puzzle", choices: "choices", bridge: "bridge", drawguess: "drawguess", hockey: "hockey" };
 function roomTab(tab) {
   el("room").dataset.view = tab;
   for (const [name, panel] of Object.entries(roomPanels)) {
@@ -396,6 +398,8 @@ function startDemo() {
   mountChess({ ...demoGame("chess"), now: () => Date.now() });
   mountChoices(demoGame("choices"));
   mountBridge(demoGame("bridge"));
+  mountDrawGuess(demoGame("drawguess"));
+  mountHockey(...["match","frame","bottom","top"].map(part=>demoGame("hockey/"+part)));
   const puzzle = demoGame("puzzle");
   mountPuzzle({
     ...puzzle,
@@ -492,6 +496,7 @@ async function startOnline() {
       return {
         uid: user.uid, users: config.users, enabled: () => online && roomReady,
         subscribe: (callback, denied) => onValue(path, snap => callback(snap.val()), denied),
+        publish: async value => { await set(path,value); return true; },
         transact: async update => (await runTransaction(path, update, { applyLocally: false })).committed
       };
     }
@@ -508,7 +513,9 @@ async function startOnline() {
     });
     const stopChoices = mountChoices(gameApi("choices"));
     const stopBridge = mountBridge(gameApi("bridge"));
-    closeRoom = () => { stopBridge(); stopChoices(); stopPuzzle(); stopChess(); stopDrawing(); stopWordle(); stopSudoku(); stopShare(); offState(); offChat(); };
+    const stopDrawGuess = mountDrawGuess({ ...gameApi("drawguess"), now: () => Date.now()+clockOffset });
+    const stopHockey = mountHockey(...["match","frame","bottom","top"].map(part=>gameApi("hockey/"+part)));
+    closeRoom = () => { stopHockey(); stopDrawGuess(); stopBridge(); stopChoices(); stopPuzzle(); stopChess(); stopDrawing(); stopWordle(); stopSudoku(); stopShare(); offState(); offChat(); };
   });
 }
 video.muted = true;

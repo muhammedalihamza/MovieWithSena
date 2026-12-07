@@ -176,3 +176,12 @@ body.stage-expanded{overflow:hidden}
 .bridge-form{display:flex;gap:.55rem;align-items:end;flex-wrap:wrap}
 .bridge-form label{flex:1 1 10rem;min-width:0}
 @media(max-width:430px){.duo-options{grid-template-columns:1fr}.duo-options button{min-height:48px}}
+
+#drawguess,#hockey{grid-area:activity;min-width:0}
+.arcade-game canvas{display:block;width:100%;height:auto;touch-action:none;border-radius:12px;margin:.85rem auto;border:1px solid #795d85}
+#dg-canvas{background:#fff9fa;cursor:crosshair}
+#hk-canvas{max-width:380px;cursor:grab}
+#hk-canvas:focus-visible{outline:3px solid #b69aff;outline-offset:3px}
+.arcade-clue{color:#f5c7df;font-weight:700}
+.arcade-guess{display:flex;align-items:end;gap:.55rem;flex-wrap:wrap}
+.arcade-guess label{flex:1 1 10rem;min-width:0}

@@ -14,8 +14,8 @@ const cards = [
   ["Günün sonunda hangisi?", "Sarılarak uzun uzun konuşmak", "El ele sessizce oturmak"],
   ["İkimize özel bir akşam?", "Mum ışığında birlikte yemek yapmak", "Balkonda müzik açıp dans etmek"],
   ["Sürpriz bir buluşma?", "Sevdiğimiz yerde beni beklemen", "Daha önce gitmediğimiz bir yere götürmen"],
-  ["Bana senden bir hatıra kalsa?", "Sesinden kısa bir mesaj", "Kokun sinmiş bir sweatshirt"],
-  ["Ayrı kalacağımız bir hafta öncesi?", "Gün doğana kadar sohbet etmek", "Erkenden kalkıp birlikte kahvaltı etmek"],
+  null,
+  null,
   ["Bu akşam hangi dizi?", "Medcezir", "Son Yaz"],
   ["Bu gece hangi dünyaya girelim?", "Harry Potter maratonu", "Yüzüklerin Efendisi maratonu"],
   ["Bir filmin ilk yarısında ne olsun?", "Çözmeye çalışacağımız bir gizem", "Sonunda kavuşmasını umduğumuz bir çift"],
@@ -29,19 +29,20 @@ const cards = [
   ["İstanbul’da boş bir günümüz var. Nereye?", "Adalar’da bisiklet turu", "Karaköy’de sokak sokak keşif"],
   ["Yol tatilinde hangisi?", "Trenle manzaralı bir rota", "Arabayla istediğimiz yerde mola"],
   ["İlk kez birlikte hangisini deneyelim?", "Gece kampında yıldız izlemek", "Gün doğarken kanoya binmek"],
-  ["Bir şehirde kaybolacak olsak?", "Roma’nın ara sokaklarında", "Tokyo’nun gece ışıkları arasında"],
+  ["Bir şehirde kaybolacak olsak?", "Paris’in ara sokaklarında", "Tokyo’nun gece ışıkları arasında"],
   ["Yağmur tatil planını bozdu. Şimdi ne yapalım?", "Yakındaki müzeyi gezelim", "Bir kafede oturup rotayı baştan çizelim"],
   ["Sevildiğini en çok ne zaman hissedersin?", "Anlattığım küçük bir detay hatırlandığında", "Zor bir günümde yanımda kalındığında"],
-  ["Beraber neleri çoğaltalım?", "Ufak ama düzenli buluşmaları", "Ayda bir uzun ve özel planı"],
+  null,
   ["Bir anı defteri açsak ilk neyi yazalım?", "İlk tanıştığımız günü", "Birlikte en çok güldüğümüz günü"],
   ["Sana nasıl destek olayım?", "Sorunu birlikte çözmeye çalışayım", "Hazır olana kadar seni dinleyeyim"],
-  ["Birlikte geçirdiğimiz zamanı hangisi daha iyi anlatır?", "Kendim gibi hissediyorum", "Her seferinde yeni bir şey keşfediyorum"],
+  null,
   ["Bir yıl boyunca birinden vazgeçsen?", "Müzik", "Film ve dizi"],
-  ["Sadece birini tekrar yaşayabilsen?", "En mutlu gününü", "Hayatını değiştiren bir günü"],
+  null,
   ["Bir yeteneği anında kazanabilsen?", "İstediğin her dili konuşmak", "İstediğin her enstrümanı çalmak"],
   ["Bugünden bir şeyi seçebilseydin?", "Günde iki saat daha boş vakit", "Haftada bir tam gün daha tatil"],
-  ["Geleceğinle ilgili tek bir hak verilse?", "Beş yıl sonraki hayatını görmek", "Geçmişteki kendine bir tavsiye göndermek"]
+  null
 ];
+const availableCardIds = cards.flatMap((card, id) => card ? [id] : []);
 const bridgeStarts = [
   "deniz", "kitap", "yağmur", "kahve", "piyano", "orman",
   "kar", "dolunay", "şehir", "balon", "radyo", "kiraz"
@@ -52,7 +53,7 @@ const nextIndex = (count,previous) => Number.isInteger(previous)
 const get = id => document.getElementById(id);
 
 export function recordChoice(state, round, uid, other, choice) {
-  if (!state || state.round !== round || !other || uid === other || !["a","b"].includes(choice) || state.choices?.[uid]) return;
+  if (!state || state.round !== round || !other || uid === other || !cards[state.card] || !["a","b"].includes(choice) || state.choices?.[uid]) return;
   const choices = { ...state.choices, [uid]:choice };
   return { ...state, choices, matches:state.matches + Number(choices[other] === choice) };
 }
@@ -103,11 +104,11 @@ export function mountChoices(api) {
   const activity=mountActivity(api,status,(state,ready,busy)=>{
     const card=state && cards[state.card];
     const mine=state?.choices?.[api.uid];
-    const done=complete(state);
+    const done=Boolean(card && complete(state));
     start.hidden=Boolean(card && !done);
     start.disabled=!ready || busy || !other;
     start.textContent=state ? "Sonraki soru" : "İlk soruyu aç";
-    question.textContent=card?.[0] || "İlk kartı birlikte açın.";
+    question.textContent=card?.[0] || (state ? "Bu kart kaldırıldı. Sonraki soruyu açın." : "İlk kartı birlikte açın.");
     tally.textContent=state ? state.matches+" eşleşme · "+state.round+" soru" : "";
     a.hidden=b.hidden=!card;
     a.textContent=card?.[1] || "";
@@ -130,9 +131,10 @@ export function mountChoices(api) {
   });
   start.onclick=()=>{
     const state=activity.current();
-    const card=nextIndex(cards.length,state?.card);
+    const previous=availableCardIds.indexOf(state?.card);
+    const card=availableCardIds[nextIndex(availableCardIds.length,previous < 0 ? undefined : previous)];
     activity.write(current=>{
-      if ((current?.round || 0)!==(state?.round || 0) || (current && !complete(current))) return;
+      if ((current?.round || 0)!==(state?.round || 0) || (current && cards[current.card] && !complete(current))) return;
       return {round:(current?.round || 0)+1,card,matches:current?.matches || 0};
     });
   };

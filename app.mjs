@@ -428,6 +428,26 @@ async function startOnline() {
   const chatRef = ref(db, "room/messages");
   onValue(ref(db, ".info/connected"), snap => { online = snap.val() === true; paint(); });
   onValue(ref(db, ".info/serverTimeOffset"), snap => { clockOffset = snap.val() || 0; });
+  const loginDate = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
+  });
+
+  async function recordDailyLogin(user) {
+    const authTime = Date.parse(user.metadata.lastSignInTime);
+    const time = Number.isFinite(authTime) ? authTime : Date.now() + clockOffset;
+    const date = Object.fromEntries(loginDate.formatToParts(time).map(({type,value}) => [type,value]));
+    const day = [date.year, date.month, date.day].join("-");
+    await push(ref(db, "dailyLoginHistory/" + user.uid + "/" + day), serverTimestamp());
+  }
+
+  async function recordLogin(uid) {
+    const history = ref(db, "loginHistory/" + uid);
+    await runTransaction(history, current => ({
+      lastLoginAt: serverTimestamp(),
+      ...(current ? { previousLoginAt: current.lastLoginAt } : {})
+    }), { applyLocally: false });
+  }
+
   el("login").addEventListener("submit", async event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -436,7 +456,11 @@ async function startOnline() {
     button.disabled = true;
     try {
       notice();
-      await authSdk.signInWithEmailAndPassword(auth, fields.get("email"), fields.get("password"));
+      const { user } = await authSdk.signInWithEmailAndPassword(auth, fields.get("email"), fields.get("password"));
+      if (Object.hasOwn(config.users, user.uid)) {
+        recordDailyLogin(user).catch(() => console.warn("Günlük giriş kaydı yazılamadı."));
+        recordLogin(user.uid).catch(() => console.warn("Son iki giriş özeti yazılamadı."));
+      }
     } catch {
       notice("Giriş yapılamadı. E-posta, şifre ve Firebase ayarlarını kontrol et.");
     } finally {

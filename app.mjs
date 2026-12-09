@@ -426,18 +426,48 @@ async function startOnline() {
   const { ref, onValue, query, limitToLast, push, set, serverTimestamp, runTransaction } = dbSdk;
   const stateRef = ref(db, "room/playback");
   const chatRef = ref(db, "room/messages");
-  onValue(ref(db, ".info/connected"), snap => { online = snap.val() === true; paint(); });
   onValue(ref(db, ".info/serverTimeOffset"), snap => { clockOffset = snap.val() || 0; });
   const loginDate = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
   });
 
+  function dayKey(time) {
+    const date = Object.fromEntries(loginDate.formatToParts(time).map(({type,value}) => [type,value]));
+    return [date.year, date.month, date.day].join("-");
+  }
+
+  const recordedVisits = new Set();
+  const pendingVisits = new Set();
+
+  async function recordDailyVisit() {
+    const uid = viewerUid;
+    if (!online || !uid || auth.currentUser?.uid !== uid || document.visibilityState !== "visible") return;
+    const key = uid + "/" + dayKey(Date.now() + clockOffset);
+    if (recordedVisits.has(key) || pendingVisits.has(key)) return;
+    pendingVisits.add(key);
+    try {
+      await runTransaction(ref(db, "dailySiteVisits/" + key), current =>
+        current === null ? serverTimestamp() : undefined, { applyLocally: false });
+      recordedVisits.add(key);
+    } catch {
+      console.warn("Günlük site ziyareti kaydedilemedi.");
+    } finally {
+      pendingVisits.delete(key);
+    }
+  }
+
+  onValue(ref(db, ".info/connected"), snap => {
+    online = snap.val() === true;
+    paint();
+    recordDailyVisit();
+  });
+  document.addEventListener("visibilitychange", recordDailyVisit);
+  setInterval(recordDailyVisit, 60000);
+
   async function recordDailyLogin(user) {
     const authTime = Date.parse(user.metadata.lastSignInTime);
     const time = Number.isFinite(authTime) ? authTime : Date.now() + clockOffset;
-    const date = Object.fromEntries(loginDate.formatToParts(time).map(({type,value}) => [type,value]));
-    const day = [date.year, date.month, date.day].join("-");
-    await push(ref(db, "dailyLoginHistory/" + user.uid + "/" + day), serverTimestamp());
+    await push(ref(db, "dailyLoginHistory/" + user.uid + "/" + dayKey(time)), serverTimestamp());
   }
 
   async function recordLogin(uid) {
@@ -474,6 +504,7 @@ async function startOnline() {
     roomReady = false;
     identity = user && Object.hasOwn(config.users, user.uid) ? config.users[user.uid] : "";
     viewerUid = identity ? user.uid : "";
+    recordDailyVisit();
     if (!identity) {
       apply(null);
       renderMessages([]);
